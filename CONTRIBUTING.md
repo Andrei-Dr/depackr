@@ -27,10 +27,18 @@ returns the same wire-shape dict — include that instead.
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install -e ".[dev]"     # dev pulls the [capture] extra too
+.venv/bin/pip install -e ".[dev]"     # dev pulls [capture], [whep] and ruff
 .venv/bin/ruff check src tests
 .venv/bin/pytest                       # hermetic suite — the commit gate
 ```
+
+**`ffprobe` is required even for the hermetic suite.** "Hermetic" here means no
+network, not no binaries: a handful of tests assert on what a written file
+really contains by reading it back with `ffprobe`, because a muxer that writes
+a plausible-looking lie is precisely what they exist to catch. Without it on
+`PATH` they fail rather than skip — deliberately, since silently not running a
+read-back proof is worse than a red build. `brew install ffmpeg` (macOS) or
+`apt install ffmpeg` (Debian/Ubuntu).
 
 ### Real-wire tests
 

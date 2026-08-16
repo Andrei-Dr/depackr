@@ -43,9 +43,24 @@ jobs:
       - name: Lint
         run: ruff check src tests
 
-      # The hermetic suite is the gate. Integration tests need MediaMTX and
-      # ffmpeg and are deselected by the `addopts` marker filter in
-      # pyproject.toml, so this runs everything that does not touch a wire.
+      # "Hermetic" means no network, not no binaries: several tests assert on
+      # what a written file actually contains by reading it back with ffprobe,
+      # which is the whole point of those tests — a muxer that lies is exactly
+      # what they exist to catch. Without ffprobe they do not skip, they fail.
+      # Installed rather than skipped so the read-back proofs really run here.
+      - name: Install ffprobe
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          elif ! command -v ffprobe >/dev/null; then
+            brew install ffmpeg
+          fi
+          ffprobe -version | head -1
+
+      # Integration tests need MediaMTX and a publishing ffmpeg, and are
+      # deselected by the `addopts` marker filter in pyproject.toml, so this
+      # runs everything that does not touch a wire.
       - name: Test
         run: pytest -q
 
