@@ -1,0 +1,89 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "depackr"
+dynamic = ["version"]
+description = "Verify, snapshot, and depacketize RTP/RTSP video streams without shelling out to ffmpeg."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Andrei-Dr", email = "66381299+Andrei-Dr@users.noreply.github.com" }]
+keywords = ["rtsp", "rtp", "depacketize", "h264", "h265", "hevc", "mjpeg", "sdp", "video", "camera"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Video",
+    "Topic :: System :: Networking",
+]
+dependencies = []
+
+[project.optional-dependencies]
+capture = ["av>=11", "pillow>=10"]
+# WHEP uses aiortc for ICE/DTLS/SRTP only — we tap decrypted RTP and run our
+# own depacketizer (docs/transports.md §11a). That tap is a private seam, so
+# the pin is deliberately narrow and a runtime check fails loudly if it moves.
+#
+# Note for anyone resolving this: aiortc requires av<18, so installing [whep]
+# alongside [capture] pins PyAV below 18. Compatible with our av>=11 floor,
+# but it is a constraint no depackr file states, hence this one.
+whep = ["aiortc>=1.15,<1.16"]
+dev = ["pytest>=8", "depackr[capture]", "depackr[whep]"]
+
+[project.scripts]
+depackr = "depackr.cli.main:main"
+
+[project.urls]
+Homepage = "https://github.com/Andrei-Dr/depackr"
+Repository = "https://github.com/Andrei-Dr/depackr"
+Issues = "https://github.com/Andrei-Dr/depackr/issues"
+
+[tool.hatch.version]
+path = "src/depackr/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/depackr"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"NOTICE" = "depackr-0.1.0.dist-info/NOTICE"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "docs", "README.md", "LICENSE", "NOTICE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The hermetic suite is the commit gate. Real-wire tests spawn MediaMTX and
+# ffmpeg, so they are opt-in: `pytest -m integration` (a command-line -m
+# overrides this default).
+#
+# The filter also applies when a single integration test is named explicitly:
+# that reports "1 deselected" and runs nothing, with no hint a marker caused
+# it. Naming an integration node still needs `-m integration`. Documented in
+# CONTRIBUTING.md and left as-is, because every way of detecting "the user
+# named a node" is more machinery than the surprise is worth.
+addopts = "-m 'not integration'"
+markers = [
+    "integration: real-wire test against a locally spawned MediaMTX; deselected by default",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+# BLE001/S110: broad `except Exception` / `except: pass` are intentional in the
+#   network cleanup paths (socket close, fire-and-forget TEARDOWN, best-effort
+#   dimension probe) — a failure there must never propagate over the real result.
+# SIM102: a couple of nested-if blocks read clearer un-collapsed (keyframe scan).
+# RUF022: the top-level __all__ is grouped semantically (sugar / entrypoints /
+#   core / ...), which is more useful for a public API than alphabetical.
+ignore = ["BLE001", "S110", "SIM102", "RUF022"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests unpack (patcher, socks) and sometimes ignore socks; that's fine.
+"tests/*" = ["RUF059", "S101"]
