@@ -33,7 +33,7 @@ capture = ["av>=11", "pillow>=10"]
 # alongside [capture] pins PyAV below 18. Compatible with our av>=11 floor,
 # but it is a constraint no depackr file states, hence this one.
 whep = ["aiortc>=1.15,<1.16"]
-dev = ["pytest>=8", "depackr[capture]", "depackr[whep]"]
+dev = ["pytest>=8", "ruff>=0.6", "depackr[capture]", "depackr[whep]"]
 
 [project.scripts]
 depackr = "depackr.cli.main:main"
